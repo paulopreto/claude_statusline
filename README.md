@@ -1,5 +1,7 @@
 # claude_statusline
 
+[![ci](https://github.com/paulopreto/claude_statusline/actions/workflows/ci.yml/badge.svg)](https://github.com/paulopreto/claude_statusline/actions/workflows/ci.yml) ![license](https://img.shields.io/badge/license-MIT-green) ![shell](https://img.shields.io/badge/shell-bash-blue)
+
 A column-based status line for [Claude Code](https://code.claude.com): context window usage,
 5h / 7d rate limits with reset timers, session cost, and the model used by every subagent.
 
@@ -51,6 +53,20 @@ curl -fsSL https://raw.githubusercontent.com/paulopreto/claude_statusline/main/i
 `SL_REF=<tag>` pins a release. The installers back up `statusline.sh` and `settings.json`, and touch
 only the `statusLine` key.
 
+## Why this one
+
+| | claude_statusline | typical statuslines |
+|---|---|---|
+| 5h / 7d rate limits with reset countdown | yes | rare |
+| Model used by each subagent + state | yes | no |
+| Per-model message/token totals | yes | no |
+| Dependencies | bash + jq | often Node/npm |
+
+## Customize
+
+- `SL_NOEMOJI=1` plain symbols. Set `refreshInterval` in `settings.json` (default 2 s; 5 is lighter on CPU).
+- Edit `~/.claude/statusline.sh`: colors in `color()`, thresholds in `sem()`, columns near `# ---------- columns`.
+
 ## Requirements
 
 - `bash` and [`jq`](https://jqlang.org); the installers try to install `jq` for you (brew, apt, dnf, pacman, apk, winget)
@@ -65,4 +81,4 @@ trust prompt for the folder or run `claude --debug` and search for "Status line"
 - Subagent state and model are read from the session transcript folder
   (`<session>/subagents/*.meta.json`), an internal format that may change between Claude Code versions.
 - Rate limits only exist for subscription plans.
-- Review scripts before piping them to a shell. License: AGPL-3.0.
+- Review scripts before piping them to a shell. License: MIT.

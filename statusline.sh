@@ -14,7 +14,7 @@ IN=$(cat)
 N=$(date +%s)
 E=$'\033'; R="${E}[0m"; DIM="${E}[2m"; B="${E}[1m"
 
-# emojis (todos largura 2)
+# emojis (all 2 columns wide)
 if [ -n "$SL_NOEMOJI" ]; then
   I_BRAIN=""; I_DIR=""; I_TIME=""; I_CTX=""; I_LIM=""; I_WEEK=""; I_RESET=""; I_COST=""; I_CACHE=""
   I_AG=""; I_MOD=""; I_GREEN="*"; I_YEL="*"; I_RED="*"; I_OFF="-"; I_FIRE=""; I_FAST=""
@@ -80,23 +80,23 @@ vw() { # visible width: strip ANSI, emoji = 2 columns
   done
   printf '%d' $((${#p} + extra * 2))
 }
-pad() { # pad TEXTO LARGURA
+pad() { # pad TEXT WIDTH
   local v; v=$(vw "$1"); local n=$(($2 - v)); [ "$n" -lt 0 ] && n=0
   printf '%s%*s' "$1" "$n" ""
 }
 fam() { case "$1" in *opus*) printf '%s' "$I_OPUS";; *sonnet*) printf '%s' "$I_SON";; *haiku*) printf '%s' "$I_HAI";; *) printf '%s' "$I_OTH";; esac; }
 short() { local m=${1#claude-}; printf '%s' "$m"; }
 
-# ---------- dados de subagents/modelos (cache 5 s) ----------
+# ---------- subagent/model data (5 s cache) ----------
 AGL=(); ML=(); AGACT=0
 if [ "$TP" != "-" ] && [ -f "$TP" ]; then
   SUBD="${TP%.jsonl}/subagents"
   CF="${TMPDIR:-/tmp}/sl_v2_${SID//[^A-Za-z0-9_-]/_}"
   MT=0
-  [ -f "$CF" ] && MT=$(stat -f %m "$CF" 2>/dev/null || stat -c %Y "$CF" 2>/dev/null || echo 0)
+  [ -f "$CF" ] && MT=$(stat -c %Y "$CF" 2>/dev/null || stat -f %m "$CF" 2>/dev/null || echo 0)
   if [ $((N - MT)) -ge 5 ]; then
     TMPF="$CF.$$"; : > "$TMPF"
-    # subagents (8 mais recentes)
+    # subagents (8 most recent)
     while IFS= read -r meta; do
       [ -f "$meta" ] || continue
       base=${meta%.meta.json}; jl="$base.jsonl"
@@ -109,7 +109,7 @@ if [ "$TP" != "-" ] && [ -f "$TP" ]; then
       if [ "$FIN" != "true" ] && [ -f "$jl" ] && [ -n "$(find "$jl" -mmin -10 2>/dev/null)" ]; then ST=run; fi
       printf 'A\t%s\t%s\t%s\t%s\n' "$ST" "$MODA" "$ATYPE" "$ADESC" >> "$TMPF"
     done < <(ls -t "$SUBD"/*.meta.json 2>/dev/null | head -n 8)
-    # totais por modelo (main + subagents)
+    # totals per model (main + subagents)
     { cat "$TP"; cat "$SUBD"/*.jsonl 2>/dev/null; } | tail -n 2000 \
       | jq -Rr 'fromjson? | select(.message.usage and .message.model) | [.message.model, ((.message.usage.input_tokens // 0) + (.message.usage.output_tokens // 0) + (.message.usage.cache_creation_input_tokens // 0))] | @tsv' 2>/dev/null \
       | awk -F'\t' '{c[$1]++; t[$1]+=$2} END{for(k in c) printf "M\t%s\t%d\t%d\n", k, c[k], t[k]}' | sort -t$'\t' -k4 -nr >> "$TMPF"
@@ -125,7 +125,7 @@ if [ "$TP" != "-" ] && [ -f "$TP" ]; then
   fi
 fi
 
-# ---------- textos ----------
+# ---------- texts ----------
 SPIN=("⠋" "⠙" "⠹" "⠸" "⠼" "⠴" "⠦" "⠧" "⠇" "⠏")
 SP=${SPIN[$((N % 10))]}
 
@@ -152,7 +152,7 @@ if awk -v c="$COST" 'BEGIN{exit !(c+0>0)}'; then CON1="US\$ $(printf '%.2f' "$CO
 [ "$PCEXP" -gt "$N" ] && CON2="${I_CACHE}cache $(dur $((PCEXP - N)))"
 [ -z "$CON1" ] && CON1="${DIM}US\$ 0.00${R}"
 
-# listas
+# lists
 AGOUT=(); n=0
 for row in "${AGL[@]}"; do
   IFS='|' read -r ST MD TY DS <<<"$row"
@@ -171,7 +171,7 @@ done
 
 CW=${COLUMNS:-0}
 if [ "$CW" -ge 90 ] 2>/dev/null; then
-  # ---------- colunas ----------
+  # ---------- columns ----------
   W=$(((CW - 4) / 3)); [ "$W" -lt 28 ] && W=28
   W2=$((W * 3 / 2))
   printf '%s\n' "$H"
@@ -184,7 +184,7 @@ if [ "$CW" -ge 90 ] 2>/dev/null; then
     printf '%s%s\n' "$(pad "${AGOUT[$i]:-}" $W2)" "${MLOUT[$i]:-}"
   done
 else
-  # ---------- empilhado ----------
+  # ---------- stacked ----------
   printf '%s\n' "$H"
   printf '%s\n' "${I_CTX}ctx $CTXB $CTXN"
   [ -n "$LIM1" ] && printf '%s\n' "${I_LIM}$LIM1"
