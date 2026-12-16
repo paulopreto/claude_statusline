@@ -1,2 +1,68 @@
 # claude_statusline
-template statusline for claude code
+
+A column-based status line for [Claude Code](https://code.claude.com): context window usage,
+5h / 7d rate limits with reset timers, session cost, and the model used by every subagent.
+
+```
+⠧ 🧠 Opus 5.5 · 🔥high · 📁 myproject · ⏰ 12m05s
+📊 Context              🕔 Limits                   💰 Usage
+████░░░░░░ 45%          🟢 5h █░░░░░ 30% ⏳1h56m    US$ 1.23
+90k/200k 🟢 warning     🔴 7d █████░ 85% ⏳2d07h    📦 cache 4m10s
+🤖 Subagents (1 active)                 🧮 Models used
+🟢 🟠 haiku-5-5 executor Fix lint       🟠 haiku-5-5 23 msg 611k tok
+⚪ 🟣 sonnet-5-5 statusline-se… Config  🟣 sonnet-5-5 74 msg 452k tok
+```
+
+Green/yellow/red at <50 % / 50-79 % / ≥80 %. Context shows `warning` from 40 % and `compact!` from 60 %.
+
+## Install
+
+**macOS / Linux / WSL / Git Bash**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/paulopreto/claude_statusline/main/install.sh | bash
+# or
+wget -qO- https://raw.githubusercontent.com/paulopreto/claude_statusline/main/install.sh | bash
+```
+
+**Windows PowerShell**
+
+```powershell
+irm https://raw.githubusercontent.com/paulopreto/claude_statusline/main/install.ps1 | iex
+```
+
+**From a clone**
+
+```bash
+git clone https://github.com/paulopreto/claude_statusline && cd claude_statusline && bash install.sh
+```
+
+Options: `--project` (bash) / `-Project` (PowerShell) installs into `./.claude/settings.json` only;
+`--uninstall` / `-Uninstall` removes it. Passing options through a pipe:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/paulopreto/claude_statusline/main/install.sh | bash -s -- --project
+```
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/paulopreto/claude_statusline/main/install.ps1))) -Project
+```
+
+`SL_REF=<tag>` pins a release. The installers back up `statusline.sh` and `settings.json`, and touch
+only the `statusLine` key.
+
+## Requirements
+
+- `bash` and [`jq`](https://jqlang.org); the installers try to install `jq` for you (brew, apt, dnf, pacman, apk, winget)
+- A UTF-8 terminal with emoji support (`SL_NOEMOJI=1` disables emojis)
+- Claude Code with `statusLine` support; the panel needs ≥ 90 columns (otherwise it stacks)
+
+After installing, send a message or run `/compact`. If the line stays blank, accept the workspace
+trust prompt for the folder or run `claude --debug` and search for "Status line".
+
+## Notes
+
+- Subagent state and model are read from the session transcript folder
+  (`<session>/subagents/*.meta.json`), an internal format that may change between Claude Code versions.
+- Rate limits only exist for subscription plans.
+- Review scripts before piping them to a shell. License: AGPL-3.0.
