@@ -1,0 +1,7 @@
+{
+  "oauthAccount": {
+    "emailAddress": "user@example.com",
+    "organizationType": "claude_pro",
+    "billingType": "stripe_subscription"
+  }
+}

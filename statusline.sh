@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Claude Code statusline: column panel. Input: JSON on stdin. Always exits 0.
-# SL_NOEMOJI=1 disables emojis.
+# SL_NOEMOJI=1 disables emojis. SL_NOACCOUNT=1 hides the account; SL_HIDE_EMAIL=1 shows only the plan.
+# SL_CLAUDE_JSON overrides the account file (default: $CLAUDE_CONFIG_DIR/.claude.json, else ~/.claude.json).
 command -v jq >/dev/null 2>&1 || { echo "statusline: install jq"; exit 0; }
 shopt -s extglob 2>/dev/null
 
@@ -17,14 +18,14 @@ E=$'\033'; R="${E}[0m"; DIM="${E}[2m"; B="${E}[1m"
 # emojis (all 2 columns wide)
 if [ -n "$SL_NOEMOJI" ]; then
   I_BRAIN=""; I_DIR=""; I_TIME=""; I_CTX=""; I_LIM=""; I_WEEK=""; I_RESET=""; I_COST=""; I_CACHE=""
-  I_AG=""; I_MOD=""; I_GREEN="*"; I_YEL="*"; I_RED="*"; I_OFF="-"; I_FIRE=""; I_FAST=""
+  I_AG=""; I_MOD=""; I_GREEN="*"; I_YEL="*"; I_RED="*"; I_OFF="-"; I_FIRE=""; I_FAST=""; I_ACCT=""
   I_OPUS="*"; I_SON="*"; I_HAI="*"; I_OTH="*"
 else
   I_BRAIN="🧠 "; I_DIR="📁 "; I_TIME="⏰ "; I_CTX="📊 "; I_LIM="🕔 "; I_WEEK="📅 "; I_RESET="⏳"
-  I_COST="💰 "; I_CACHE="📦 "; I_AG="🤖 "; I_MOD="🧮 "; I_GREEN="🟢"; I_YEL="🟡"; I_RED="🔴"; I_OFF="⚪"
+  I_COST="💰 "; I_CACHE="📦 "; I_AG="🤖 "; I_MOD="🧮 "; I_GREEN="🟢"; I_YEL="🟡"; I_RED="🔴"; I_OFF="⚪"; I_ACCT="👤 "
   I_FIRE="🔥"; I_FAST="⚡"; I_OPUS="🔵"; I_SON="🟣"; I_HAI="🟠"; I_OTH="🟤"
 fi
-EMLIST=("🧠" "📁" "⏰" "📊" "🕔" "📅" "⏳" "💰" "📦" "🤖" "🧮" "🟢" "🟡" "🔴" "⚪" "🔥" "⚡" "🔵" "🟣" "🟠" "🟤")
+EMLIST=("🧠" "📁" "⏰" "📊" "🕔" "📅" "⏳" "💰" "📦" "🤖" "🧮" "🟢" "🟡" "🔴" "⚪" "🔥" "⚡" "🔵" "🟣" "🟠" "🟤" "👤")
 
 OUT=$(printf '%s' "$IN" | jq -r '
   def n: if . == null then "-" else tostring end;
@@ -86,6 +87,15 @@ pad() { # pad TEXT WIDTH
 }
 fam() { case "$1" in *opus*) printf '%s' "$I_OPUS";; *sonnet*) printf '%s' "$I_SON";; *haiku*) printf '%s' "$I_HAI";; *) printf '%s' "$I_OTH";; esac; }
 short() { local m=${1#claude-}; printf '%s' "$m"; }
+plan_name() { # claude_pro -> Pro; unknown values -> text without the prefix, capitalised
+  local s=${1#claude_} first
+  case "$1" in
+    claude_pro) printf 'Pro';; claude_max) printf 'Max';; claude_team) printf 'Team';;
+    claude_enterprise) printf 'Enterprise';;
+    "") ;;
+    *) first=$(printf '%s' "${s:0:1}" | tr '[:lower:]' '[:upper:]'); printf '%s%s' "$first" "${s:1}";;
+  esac
+}
 
 # ---------- subagent/model data (5 s cache) ----------
 AGL=(); ML=(); AGACT=0
@@ -125,15 +135,41 @@ if [ "$TP" != "-" ] && [ -f "$TP" ]; then
   fi
 fi
 
+# ---------- account (e-mail + plan from oauthAccount; read-only, 30 s cache) ----------
+ACC_EMAIL=""; ACC_TYPE=""; ACCT=""
+if [ -n "$SL_CLAUDE_JSON" ]; then ACC_FILE=$SL_CLAUDE_JSON
+elif [ -n "$CLAUDE_CONFIG_DIR" ]; then ACC_FILE="$CLAUDE_CONFIG_DIR/.claude.json"
+else ACC_FILE="$HOME/.claude.json"; fi
+if [ -z "$SL_NOACCOUNT" ] && [ -f "$ACC_FILE" ]; then
+  ACACHE="${TMPDIR:-/tmp}/sl_acc_$(printf '%s' "$ACC_FILE" | cksum | cut -d' ' -f1)"
+  AMT=0
+  [ -f "$ACACHE" ] && AMT=$(stat -c %Y "$ACACHE" 2>/dev/null || stat -f %m "$ACACHE" 2>/dev/null || echo 0)
+  if [ $((N - AMT)) -ge 30 ]; then
+    if jq -r '.oauthAccount | select(. != null) | [(.emailAddress // ""), (.organizationType // "")] | join("\u001f")' "$ACC_FILE" > "$ACACHE.$$" 2>/dev/null; then
+      mv "$ACACHE.$$" "$ACACHE" 2>/dev/null
+    else
+      rm -f "$ACACHE.$$"
+    fi
+  fi
+  if [ -f "$ACACHE" ]; then IFS=$'\037' read -r ACC_EMAIL ACC_TYPE < "$ACACHE"; fi
+  if [ -n "$ACC_TYPE$ACC_EMAIL" ]; then
+    PLAN_NAME=$(plan_name "$ACC_TYPE")
+    if [ -n "$ACC_EMAIL" ] && [ -z "$SL_HIDE_EMAIL" ]; then ACCT=$(trunc "$ACC_EMAIL" 30); fi
+    if [ -n "$PLAN_NAME" ]; then ACCT="${ACCT:+$ACCT }($PLAN_NAME)"; fi
+  fi
+fi
+
 # ---------- texts ----------
 SPIN=("⠋" "⠙" "⠹" "⠸" "⠼" "⠴" "⠦" "⠧" "⠇" "⠏")
 SP=${SPIN[$((N % 10))]}
 
+CW=${COLUMNS:-0}
 H="${E}[36m${SP}${R} ${I_BRAIN}${B}${MODEL}${R}"
 [ "$EFF" != "-" ] && H+=" ${DIM}·${R} ${I_FIRE}${E}[35m${EFF}${R}"
 [ "$FAST" = "true" ] && H+=" ${I_FAST}${E}[33mfast${R}"
 [ "$DIR" != "-" ] && H+=" ${DIM}·${R} ${I_DIR}$(basename "$DIR")"
 H+=" ${DIM}·${R} ${I_TIME}${E}[34m$(dur $((DURMS / 1000)))${R}"
+if [ -n "$ACCT" ] && [ "$CW" -ge 90 ] 2>/dev/null; then H+=" ${DIM}·${R} ${I_ACCT}${ACCT}"; fi
 
 if [ "$PCT" -ge 0 ]; then
   CTXB="$(bar "$PCT" 10) ${PCT}%"
@@ -169,7 +205,6 @@ for row in "${ML[@]}"; do
 done
 [ "${#MLOUT[@]}" -eq 0 ] && MLOUT+=("${DIM}no data${R}")
 
-CW=${COLUMNS:-0}
 if [ "$CW" -ge 90 ] 2>/dev/null; then
   # ---------- columns ----------
   W=$(((CW - 4) / 3)); [ "$W" -lt 28 ] && W=28
@@ -186,6 +221,7 @@ if [ "$CW" -ge 90 ] 2>/dev/null; then
 else
   # ---------- stacked ----------
   printf '%s\n' "$H"
+  [ -n "$ACCT" ] && printf '%s\n' "${I_ACCT}${ACCT}"
   printf '%s\n' "${I_CTX}ctx $CTXB $CTXN"
   [ -n "$LIM1" ] && printf '%s\n' "${I_LIM}$LIM1"
   [ -n "$LIM2" ] && printf '%s\n' "${I_WEEK}$LIM2"
