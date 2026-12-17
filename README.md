@@ -65,6 +65,9 @@ only the `statusLine` key.
 ## Customize
 
 - `SL_NOEMOJI=1` plain symbols. Set `refreshInterval` in `settings.json` (default 2 s; 5 is lighter on CPU).
+- `SL_NOACCOUNT=1` hides the account segment; `SL_HIDE_EMAIL=1` shows only the plan (for screen recordings).
+- The account (`👤 you@domain (Pro)`) is read locally from `oauthAccount` in `~/.claude.json`
+  (or `$CLAUDE_CONFIG_DIR/.claude.json` when that variable is set, or `SL_CLAUDE_JSON`) with a 30 s cache. Nothing is written or sent.
 - Edit `~/.claude/statusline.sh`: colors in `color()`, thresholds in `sem()`, columns near `# ---------- columns`.
 
 ## Requirements
